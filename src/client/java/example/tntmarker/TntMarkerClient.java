@@ -16,9 +16,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 public class TntMarkerClient implements ClientModInitializer {
@@ -27,12 +25,13 @@ public class TntMarkerClient implements ClientModInitializer {
     private static final int SCAN_INTERVAL = 10;
 
     private static final Set<BlockPos> TNT_BLOCKS = new HashSet<>();
-    private static final List<Vec3d> TNT_ENTITIES = new ArrayList<>();
+    private static final Set<BlockPos> TNT_ENTITIES = new HashSet<>();
 
     private static int tickCounter = 0;
 
     @Override
     public void onInitializeClient() {
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             tickCounter++;
 
@@ -53,6 +52,7 @@ public class TntMarkerClient implements ClientModInitializer {
     }
 
     private static void scanForTnt(MinecraftClient client) {
+
         ClientWorld world = client.world;
 
         if (world == null || client.player == null) {
@@ -64,7 +64,7 @@ public class TntMarkerClient implements ClientModInitializer {
 
         BlockPos playerPos = client.player.getBlockPos();
 
-        // Find placed TNT blocks within 32 blocks.
+        // Scan for placed TNT blocks.
         for (int x = -SCAN_RADIUS; x <= SCAN_RADIUS; x++) {
             for (int y = -SCAN_RADIUS; y <= SCAN_RADIUS; y++) {
                 for (int z = -SCAN_RADIUS; z <= SCAN_RADIUS; z++) {
@@ -83,7 +83,7 @@ public class TntMarkerClient implements ClientModInitializer {
             }
         }
 
-        // Find primed TNT entities within the scan radius.
+        // Scan for primed TNT entities.
         Box searchBox = client.player
                 .getBoundingBox()
                 .expand(SCAN_RADIUS);
@@ -93,8 +93,8 @@ public class TntMarkerClient implements ClientModInitializer {
                 searchBox,
                 entity -> true
         )) {
-            // Updated for Minecraft 1.21.11.
-            TNT_ENTITIES.add(new Vec3d(
+            // Use entity coordinates for 1.21.11.
+            TNT_ENTITIES.add(BlockPos.ofFloored(
                     entity.getX(),
                     entity.getY(),
                     entity.getZ()
@@ -103,29 +103,30 @@ public class TntMarkerClient implements ClientModInitializer {
     }
 
     private static void renderHighlights(WorldRenderContext context) {
+
         MinecraftClient client = MinecraftClient.getInstance();
 
         if (client.world == null || client.player == null) {
             return;
         }
 
-        // Updated camera position method for Minecraft 1.21.11.
-        Vec3d cameraPos = context.gameRenderer()
+        // Get the camera directly from MinecraftClient.
+        // This avoids the null gameRenderer() context value.
+        Vec3d cameraPos = client.gameRenderer
                 .getCamera()
                 .getCameraPos();
 
         VertexConsumer vertexConsumer = context.consumers()
                 .getBuffer(RenderLayers.lines());
 
-        // Highlight neighbours of placed TNT blocks.
+        // Draw around placed TNT blocks.
         for (BlockPos tntPos : TNT_BLOCKS) {
             drawNeighbours(vertexConsumer, tntPos, cameraPos);
         }
 
-        // Highlight neighbours of primed TNT entities.
-        for (Vec3d entityPos : TNT_ENTITIES) {
-            BlockPos entityBlockPos = BlockPos.ofFloored(entityPos);
-            drawNeighbours(vertexConsumer, entityBlockPos, cameraPos);
+        // Draw around primed TNT entities.
+        for (BlockPos entityPos : TNT_ENTITIES) {
+            drawNeighbours(vertexConsumer, entityPos, cameraPos);
         }
     }
 
@@ -134,11 +135,13 @@ public class TntMarkerClient implements ClientModInitializer {
             BlockPos markerPos,
             Vec3d cameraPos
     ) {
+
+        // All 26 surrounding block positions.
         for (int x = -1; x <= 1; x++) {
             for (int y = -1; y <= 1; y++) {
                 for (int z = -1; z <= 1; z++) {
 
-                    // Skip the marker's own block.
+                    // Skip the marker's own position.
                     if (x == 0 && y == 0 && z == 0) {
                         continue;
                     }
@@ -158,6 +161,7 @@ public class TntMarkerClient implements ClientModInitializer {
             Box box,
             Vec3d cameraPos
     ) {
+
         double minX = box.minX - cameraPos.x;
         double minY = box.minY - cameraPos.y;
         double minZ = box.minZ - cameraPos.z;
@@ -190,6 +194,8 @@ public class TntMarkerClient implements ClientModInitializer {
             double x1, double y1, double z1,
             double x2, double y2, double z2
     ) {
+
+        // Red outline.
         consumer.vertex((float) x1, (float) y1, (float) z1)
                 .color(255, 0, 0, 255)
                 .normal(0.0f, 1.0f, 0.0f);
