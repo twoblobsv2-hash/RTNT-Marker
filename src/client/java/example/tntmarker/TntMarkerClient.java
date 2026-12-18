@@ -1,3 +1,4 @@
+
 package example.tntmarker;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -9,11 +10,11 @@ import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.TntEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.client.world.ClientWorld;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -63,12 +64,11 @@ public class TntMarkerClient implements ClientModInitializer {
 
         BlockPos playerPos = client.player.getBlockPos();
 
-        // Find placed TNT blocks within the scan radius.
+        // Find placed TNT blocks within 32 blocks.
         for (int x = -SCAN_RADIUS; x <= SCAN_RADIUS; x++) {
             for (int y = -SCAN_RADIUS; y <= SCAN_RADIUS; y++) {
                 for (int z = -SCAN_RADIUS; z <= SCAN_RADIUS; z++) {
 
-                    // Skip positions outside the spherical scan radius.
                     if (x * x + y * y + z * z
                             > SCAN_RADIUS * SCAN_RADIUS) {
                         continue;
@@ -93,7 +93,12 @@ public class TntMarkerClient implements ClientModInitializer {
                 searchBox,
                 entity -> true
         )) {
-            TNT_ENTITIES.add(entity.getPos());
+            // Updated for Minecraft 1.21.11.
+            TNT_ENTITIES.add(new Vec3d(
+                    entity.getX(),
+                    entity.getY(),
+                    entity.getZ()
+            ));
         }
     }
 
@@ -104,19 +109,20 @@ public class TntMarkerClient implements ClientModInitializer {
             return;
         }
 
+        // Updated camera position method for Minecraft 1.21.11.
         Vec3d cameraPos = context.gameRenderer()
                 .getCamera()
-                .getPos();
+                .getCameraPos();
 
         VertexConsumer vertexConsumer = context.consumers()
                 .getBuffer(RenderLayers.lines());
 
-        // Highlight the 26 neighbouring blocks around each placed TNT block.
+        // Highlight neighbours of placed TNT blocks.
         for (BlockPos tntPos : TNT_BLOCKS) {
             drawNeighbours(vertexConsumer, tntPos, cameraPos);
         }
 
-        // Highlight the 26 neighbouring blocks around each primed TNT entity.
+        // Highlight neighbours of primed TNT entities.
         for (Vec3d entityPos : TNT_ENTITIES) {
             BlockPos entityBlockPos = BlockPos.ofFloored(entityPos);
             drawNeighbours(vertexConsumer, entityBlockPos, cameraPos);
@@ -132,21 +138,16 @@ public class TntMarkerClient implements ClientModInitializer {
             for (int y = -1; y <= 1; y++) {
                 for (int z = -1; z <= 1; z++) {
 
-                    // Don't highlight the TNT marker's own block.
+                    // Skip the marker's own block.
                     if (x == 0 && y == 0 && z == 0) {
                         continue;
                     }
 
                     BlockPos neighbour = markerPos.add(x, y, z);
 
-                    Box box = new Box(neighbour)
-                            .expand(0.002);
+                    Box box = new Box(neighbour).expand(0.002);
 
-                    drawBox(
-                            consumer,
-                            box,
-                            cameraPos
-                    );
+                    drawBox(consumer, box, cameraPos);
                 }
             }
         }
@@ -165,19 +166,19 @@ public class TntMarkerClient implements ClientModInitializer {
         double maxY = box.maxY - cameraPos.y;
         double maxZ = box.maxZ - cameraPos.z;
 
-        // Bottom face
+        // Bottom face.
         drawLine(consumer, minX, minY, minZ, maxX, minY, minZ);
         drawLine(consumer, maxX, minY, minZ, maxX, minY, maxZ);
         drawLine(consumer, maxX, minY, maxZ, minX, minY, maxZ);
         drawLine(consumer, minX, minY, maxZ, minX, minY, minZ);
 
-        // Top face
+        // Top face.
         drawLine(consumer, minX, maxY, minZ, maxX, maxY, minZ);
         drawLine(consumer, maxX, maxY, minZ, maxX, maxY, maxZ);
         drawLine(consumer, maxX, maxY, maxZ, minX, maxY, maxZ);
         drawLine(consumer, minX, maxY, maxZ, minX, maxY, minZ);
 
-        // Vertical edges
+        // Vertical edges.
         drawLine(consumer, minX, minY, minZ, minX, maxY, minZ);
         drawLine(consumer, maxX, minY, minZ, maxX, maxY, minZ);
         drawLine(consumer, maxX, minY, maxZ, maxX, maxY, maxZ);
@@ -189,7 +190,6 @@ public class TntMarkerClient implements ClientModInitializer {
             double x1, double y1, double z1,
             double x2, double y2, double z2
     ) {
-        // Red outline.
         consumer.vertex((float) x1, (float) y1, (float) z1)
                 .color(255, 0, 0, 255)
                 .normal(0.0f, 1.0f, 0.0f);
