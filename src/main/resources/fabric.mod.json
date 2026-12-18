@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "tnt_marker",
+  "version": "${version}",
+  "name": "TNT Marker Highlighter",
+  "description": "Client-side red block outlines around TNT marker blocks and primed TNT entities.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["example.tntmarker.TntMarkerClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
